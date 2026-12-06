@@ -10,17 +10,38 @@ import '@fontsource-variable/space-grotesk'
 import './styles.css'
 
 const Bento = lazy(() => import('./Visuals').then(module => ({ default: module.Bento })))
-const sections = [['home', 'Home'], ['about', 'About'], ['experience', 'Experience'], ['skills', 'Skills'], ['creative', 'Creative Design & Digital Media'], ['projects', 'Projects'], ['research', 'Research & Publications'], ['education', 'Education'], ['certifications', 'Certifications'], ['resume', 'Résumé'], ['contact', 'Contact']] as const
+const sections = [['home', 'Home'], ['about', 'About'], ['education', 'Education'], ['experience', 'Experience'], ['projects', 'Projects'], ['research', 'Research & Publications'], ['skills', 'Skills'], ['creative', 'Creative Design & Digital Media'], ['certifications', 'Certifications'], ['resume', 'Resume'], ['workbench', 'Technical workbench'], ['contact', 'Contact']] as const
 const resumeUrl = portfolio.resume ? `${import.meta.env.BASE_URL}${portfolio.resume.replace(/^\/+/, '')}` : ''
 const icons = [Cloud, Box, Code2, Workflow, Network, Box, Terminal, Sparkles]
 const wordmark = portfolio.name.toUpperCase()
+const shortNavLabels: Partial<Record<typeof sections[number][0], string>> = {
+  research: 'Research',
+  creative: 'Creative',
+  workbench: 'Workbench',
+}
+
+function SocialIcon({ platform }: { platform: 'Telegram' | 'WhatsApp' }) {
+  return <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    {platform === 'Telegram'
+      ? <path d="M21.3 3.4 2.6 10.6c-1.3.5-1.3 1.2-.2 1.5l4.8 1.5 11-6.9c.5-.3 1-.1.6.2l-8.9 8-.3 4.8c.5 0 .7-.2 1-.5l2.3-2.2 4.8 3.6c.9.5 1.6.2 1.9-.9l3.1-14.9c.3-1.3-.5-1.9-1.4-1.4Z"/>
+      : <><path fillRule="evenodd" d="M12 2a9.8 9.8 0 0 0-8.5 14.7L2 22l5.4-1.4A9.8 9.8 0 1 0 12 2Zm0 1.8a8 8 0 0 1 0 16c-1.4 0-2.9-.4-4.1-1.1l-.4-.2-3 .8.8-3-.2-.4A8 8 0 0 1 12 3.8Z"/><path d="M9 7.3c-.3-.6-.6-.6-1-.6-.5 0-1.1.4-1.1 1.4 0 1 .8 2.7 2.5 4.4 1.7 1.7 3.9 2.9 5.4 2.9 1 0 1.9-.7 2-1.5.1-.4-.1-.5-.5-.7l-1.9-.9c-.3-.1-.5-.1-.7.2l-.7.8c-.2.2-.4.2-.6.1-1.6-.7-2.6-1.7-3.3-3.2-.1-.3-.1-.4.1-.6l.5-.6c.2-.2.2-.4.1-.7L9 7.3Z"/></>}
+  </svg>
+}
+
+function SocialLinks({ className }: { className: string }) {
+  return <>
+    <a className={className} href={portfolio.github}><Github size={16}/> GitHub</a>
+    <a className={className} href={portfolio.linkedin}><Linkedin size={16}/> LinkedIn</a>
+    {portfolio.socials.map(social => <a key={social.label} className={className} href={social.url} aria-label={`${social.label} ${social.username}`}><SocialIcon platform="Telegram"/> {social.label}</a>)}
+  </>
+}
 
 function Monogram() {
   return <span className="brand-icon" aria-hidden="true"><svg viewBox="0 0 32 32" width="24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M4 23V9l6 7 6-7v14m12-14h-6a3.5 3.5 0 0 0 0 7h2a3.5 3.5 0 0 1 0 7h-5"/></svg></span>
 }
 
 function Resume() {
-  return resumeUrl && <a className="button secondary" href={resumeUrl} download><Download size={16}/> Download Résumé</a>
+  return resumeUrl && <a className="button secondary" href={resumeUrl} download><Download size={16}/> Download Resume</a>
 }
 
 function WorkbenchContent() {
@@ -131,12 +152,12 @@ function App() {
     else if (githubCommand) location.assign(portfolio.github)
   }
 
-  async function copyEmail() {
+  async function copyContact(value: string, label: string) {
     try {
-      await navigator.clipboard.writeText(portfolio.email)
-      setCopyStatus('Email copied')
+      await navigator.clipboard.writeText(value)
+      setCopyStatus(`${label} copied`)
     } catch {
-      setCopyStatus('Clipboard unavailable. Select the email address to copy it.')
+      setCopyStatus(`Clipboard unavailable. Copy ${value} manually.`)
     }
   }
 
@@ -146,7 +167,7 @@ function App() {
     <header className="site-header">
       <nav className="nav-shell" aria-label="Main navigation">
         <a className="wordmark" href="#home" onClick={() => setMenu(false)}><Monogram/><span>{wordmark}</span></a>
-        <div className={`nav-links ${menu ? 'is-open' : ''}`} id="nav-links">{sections.map(([id, label]) => <a key={id} href={`#${id}`} aria-label={id === 'creative' ? label : undefined} aria-current={active === id ? 'location' : undefined} onClick={() => setMenu(false)}>{id === 'creative' ? 'Creative' : label}</a>)}</div>
+        <div className={`nav-links ${menu ? 'is-open' : ''}`} id="nav-links">{sections.map(([id, label]) => <a key={id} href={`#${id}`} aria-label={shortNavLabels[id] ? label : undefined} aria-current={active === id ? 'location' : undefined} onClick={() => setMenu(false)}>{shortNavLabels[id] || label}</a>)}</div>
         <div className="nav-actions">
           <button className="icon-button command-button" onClick={() => { setQuery(''); setPalette(true); setMenu(false) }} aria-label="Open command palette"><Command size={16}/><span>K</span></button>
           <button className="icon-button" aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? <Sun size={18}/> : <Moon size={18}/>}</button>
@@ -165,24 +186,26 @@ function App() {
           <div className="tags hero-tags">{portfolio.heroTags.map(tag => <span key={tag}>{tag}</span>)}</div>
           {portfolio.available && <p className="availability"><span className="pulse"/> Available for opportunities</p>}
           <div className="actions"><a className="button primary" href="#projects">Explore My Work <ArrowDown size={16}/></a><a className="button secondary" href="#contact">Contact</a><Resume/></div>
-          {(portfolio.github || portfolio.linkedin) && <div className="actions hero-socials">{portfolio.github && <a className="text-link" href={portfolio.github}><Github size={16}/> GitHub</a>}{portfolio.linkedin && <a className="text-link" href={portfolio.linkedin}><Linkedin size={16}/> LinkedIn</a>}</div>}
+          <div className="actions hero-socials"><SocialLinks className="text-link"/></div>
         </div>
         <HeroArt/>
       </section>
       <Highlights/>
-      <section className="workbench" aria-labelledby="workbench-title">
-        <div className="section-heading workbench-heading"><div><p className="eyebrow"><span/> Interactive demos</p><h2 id="workbench-title">Technical workbench</h2></div><p>Cloud, code, automation, and data.</p></div>
-        <WorkbenchContent/>
-      </section>
       <section className="content-section" id="about" tabIndex={-1} aria-labelledby="about-title">
         <SectionTitle id="about-title" title="About me"/>
-        <div className="about-layout"><div className="card about-card"><p>{portfolio.about || 'Personal background and career objectives will be added here.'}</p>
-          {portfolio.objectives && <p>{portfolio.objectives}</p>}{portfolio.expertise && <p>{portfolio.expertise}</p>}
-          {portfolio.background.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
+        <div className="about-layout"><div className="card about-card">
+          <div className="biography">{portfolio.about.map(paragraph => <p key={paragraph}>{paragraph}</p>)}</div>
           <h3 className="hero-tags">Professional interests</h3>
           <div className="tags hero-tags">{portfolio.interests.map(interest => <span key={interest}>{interest}</span>)}</div>
           <div className="tags hero-tags" aria-label="Languages">{portfolio.languages.map(language => <span key={language}>{language}</span>)}</div>
         </div><div className="card about-graphic" aria-hidden="true"><Code2 size={56}/></div></div>
+      </section>
+      <section className="content-section" id="education" tabIndex={-1} aria-labelledby="education-title">
+        <SectionTitle id="education-title" title="Education"/>
+        <ol className="timeline">{education.map(item => <li className="card academic-card" key={item.qualification}>
+          <span className="card-icon"><GraduationCap size={20}/></span><div>{item.duration && <p>{item.duration}</p>}<h3>{item.qualification}</h3><p>{item.institution}</p>{item.specialisation && <p>{item.specialisation}</p>}{item.classes && <p>{item.classes}</p>}{item.location && <p>{item.location}</p>}</div>
+          {item.score && <strong>{item.score}</strong>}
+        </li>)}</ol>
       </section>
       <section className="content-section" id="experience" tabIndex={-1} aria-labelledby="experience-title">
         <SectionTitle id="experience-title" title="Experience & Internships"/>
@@ -194,14 +217,6 @@ function App() {
           </div><EngineeringArt kind={item.visual}/>
         </li>)}</ol>
       </section>
-      <section className="content-section" id="skills" tabIndex={-1} aria-labelledby="skills-title">
-        <SectionTitle id="skills-title" title="Technical skills" detail={portfolio.skills.length ? undefined : 'Skill details are pending.'}/>
-        <div className="skills-grid">{portfolio.skills.map((skill, index) => {
-          const Icon = icons[index % icons.length]
-          return <details className="card skill" key={skill.category}><summary><Icon size={19}/><span>{skill.category}</span><ChevronDown size={17}/></summary><p>{skill.details}</p>{skill.topics.length > 0 && <div className="tags">{skill.topics.map(topic => <span key={topic}>{topic}</span>)}</div>}</details>
-        })}</div>
-      </section>
-      <Creative/>
       <section className="content-section" id="projects" tabIndex={-1} aria-labelledby="projects-title">
         <SectionTitle id="projects-title" title="Projects"/>
         <div className="filters" role="group" aria-label="Filter projects">{['All', ...categories.filter(label => portfolio.projects.some(item => item.category === label))].map(label => <button key={label} type="button" aria-pressed={category === label} onClick={() => setCategory(label)}>{label}</button>)}</div>
@@ -213,13 +228,14 @@ function App() {
         </article>)}</div>
       </section>
       <Research/>
-      <section className="content-section" id="education" tabIndex={-1} aria-labelledby="education-title">
-        <SectionTitle id="education-title" title="Education"/>
-        <ol className="timeline">{education.map(item => <li className="card academic-card" key={item.qualification}>
-          <span className="card-icon"><GraduationCap size={20}/></span><div>{item.duration && <p>{item.duration}</p>}<h3>{item.qualification}</h3><p>{item.institution}</p>{item.specialisation && <p>{item.specialisation}</p>}{item.classes && <p>{item.classes}</p>}{item.location && <p>{item.location}</p>}</div>
-          {item.score && <strong>{item.score}</strong>}
-        </li>)}</ol>
+      <section className="content-section" id="skills" tabIndex={-1} aria-labelledby="skills-title">
+        <SectionTitle id="skills-title" title="Technical skills" detail={portfolio.skills.length ? undefined : 'Skill details are pending.'}/>
+        <div className="skills-grid">{portfolio.skills.map((skill, index) => {
+          const Icon = icons[index % icons.length]
+          return <details className="card skill" key={skill.category}><summary><Icon size={19}/><span>{skill.category}</span><ChevronDown size={17}/></summary><p>{skill.details}</p>{skill.topics.length > 0 && <div className="tags">{skill.topics.map(topic => <span key={topic}>{topic}</span>)}</div>}</details>
+        })}</div>
       </section>
+      <Creative/>
       <section className="content-section" id="certifications" tabIndex={-1} aria-labelledby="certifications-title">
         <SectionTitle id="certifications-title" title="Courses, Certifications & Workshops"/>
         <div className="filters" role="group" aria-label="Filter professional development">{['All', ...courseCategories].map(label => <button key={label} type="button" aria-pressed={courseCategory === label} onClick={() => setCourseCategory(label)}>{label}</button>)}</div>
@@ -231,26 +247,29 @@ function App() {
         </article>)}</div>
       </section>
       <section className="content-section" id="resume" tabIndex={-1} aria-labelledby="resume-title">
-        <SectionTitle id="resume-title" title="Résumé"/>
-        <div className="card about-card"><p>{portfolio.introduction}</p>
-          <div className="resume-links">{sections.slice(2, -2).map(([id, label]) => <a className="text-link" key={id} href={`#${id}`}>{label}<ArrowUpRight size={14}/></a>)}</div>
-          {resumeUrl && <div className="actions"><a className="button primary" href={resumeUrl}>View Résumé</a><Resume/></div>}
+        <SectionTitle id="resume-title" title="Resume"/>
+        <div className="card about-card">
+          <div className="resume-links">{sections.slice(2, -3).map(([id, label]) => <a className="text-link" key={id} href={`#${id}`}>{label}<ArrowUpRight size={14}/></a>)}</div>
+          {resumeUrl && <div className="actions"><a className="button primary" href={resumeUrl}>View Resume</a><Resume/></div>}
         </div>
+      </section>
+      <section className="content-section workbench" id="workbench" tabIndex={-1} aria-labelledby="workbench-title">
+        <SectionTitle id="workbench-title" title="Technical workbench" detail="Interactive demos in cloud, code, automation and data."/>
+        <WorkbenchContent/>
       </section>
       <section className="content-section contact-section" id="contact" tabIndex={-1} aria-labelledby="contact-title">
         <div className="card contact-panel"><div className="card-icon"><Mail size={21}/></div><SectionTitle id="contact-title" title="Get in touch"/>
           <p>{portfolio.name}</p>
           {portfolio.email && <p className="contact-email">{portfolio.email}</p>}
           {portfolio.location && <p className="location"><MapPin size={16}/> {portfolio.location}</p>}
-          {!(portfolio.email || portfolio.github || portfolio.linkedin || portfolio.socials.length) && <p className="muted">Contact details are pending.</p>}
           <div className="actions">
-            {portfolio.email && <><a className="button primary" href={`mailto:${portfolio.email}`}><Mail size={16}/> Send Email</a><button className="button secondary" onClick={copyEmail}><Copy size={16}/> Copy Email</button></>}
-            {portfolio.github && <a className="button secondary" href={portfolio.github}><Github size={16}/> GitHub</a>}
-            {portfolio.linkedin && <a className="button secondary" href={portfolio.linkedin}><Linkedin size={16}/> LinkedIn</a>}
-            {portfolio.socials.map(social => <a key={social.label} className="button secondary" href={social.url}>{social.label}<ArrowUpRight size={15}/></a>)}
+            <a className="button primary" href={`mailto:${portfolio.email}`}><Mail size={16}/> Send Email</a>
+            <button className="button secondary" onClick={() => copyContact(portfolio.email, 'Email')}><Copy size={16}/> Copy Email</button>
+            <SocialLinks className="button secondary"/>
+            <button className="button secondary" aria-label="WhatsApp, copy username" onClick={() => copyContact(portfolio.whatsapp.username, 'WhatsApp username')}><SocialIcon platform="WhatsApp"/> WhatsApp</button>
             <Resume/>
           </div>
-          {portfolio.email && <p className="copy-status" role="status">{copyStatus}</p>}
+          <p className="copy-status" role="status">{copyStatus}</p>
         </div>
       </section>
     </main>

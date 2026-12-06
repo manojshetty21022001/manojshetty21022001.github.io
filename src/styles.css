@@ -292,6 +292,9 @@ dialog::backdrop { background: #08071190; backdrop-filter: blur(5px); }
 .resume-links { display: flex; flex-wrap: wrap; gap: 0 15px; margin-top: 10px; }
 .footer p { color: var(--muted); font-size: .75rem; }
 .contact-email { overflow-wrap: anywhere; }
+.biography { max-width: 67ch; }
+.biography p { color: var(--text); line-height: 1.72; text-wrap: pretty; }
+.biography p + p { margin-top: 1em; }
 .footer-links { display: flex; flex-wrap: wrap; gap: 0 12px; justify-content: flex-end; }
 .repository-links { display: grid; }
 .repository-links a { max-width: 100%; overflow-wrap: anywhere; }
