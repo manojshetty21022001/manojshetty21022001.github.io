@@ -1,0 +1,7 @@
+node_modules/
+dist/
+screenshots/
+.npm-bootstrap/
+.npm-bootstrap.tgz
+.env*
+!.env.example
