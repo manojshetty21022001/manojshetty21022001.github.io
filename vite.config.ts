@@ -5,9 +5,11 @@ import { portfolio } from './src/data/portfolio'
 
 export default defineConfig({
   base: process.env.BASE_PATH || '/',
+  build: { rollupOptions: { input: { portfolio: 'index.html', geocanvas: 'geocanvas/index.html' } } },
   plugins: [react(), tailwindcss(), {
     name: 'portfolio-metadata',
-    transformIndexHtml(html) {
+    transformIndexHtml(html, context) {
+      if (context.filename.replaceAll('\\', '/').endsWith('/geocanvas/index.html')) return html
       const site = process.env.SITE_URL
       const identity = portfolio.name ? {
         '@context': 'https://schema.org', '@type': 'Person', name: portfolio.name,
@@ -33,7 +35,7 @@ export default defineConfig({
       const site = process.env.SITE_URL
       this.emitFile({ type: 'asset', fileName: 'robots.txt', source: `User-agent: *\nAllow: /\n${site ? `Sitemap: ${new URL('sitemap.xml', site).href}\n` : ''}` })
       const location = site?.replaceAll('&', '&amp;').replaceAll('<', '&lt;')
-      this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${location ? `<url><loc>${location}</loc></url>` : ''}</urlset>` })
+      this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${location && site ? `<url><loc>${location}</loc></url><url><loc>${new URL('geocanvas/', site).href.replaceAll('&', '&amp;').replaceAll('<', '&lt;')}</loc></url>` : ''}</urlset>` })
     },
   }],
 })

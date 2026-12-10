@@ -116,6 +116,18 @@ export const portfolio = {
   publications,
   projects: [
     {
+      title: 'GeoCanvas Studio',
+      description: 'A browser-local workspace for geographic data, rainfall visualization, and publication-ready maps.',
+      category: 'Data Analytics',
+      status: 'Development preview',
+      technologies: ['React', 'TypeScript', 'SVG', 'GeoJSON', 'IndexedDB'],
+      problem: 'Turning spreadsheets and geographic files into reusable maps takes several tools.',
+      solution: 'GeoCanvas combines a spreadsheet-style editor, geographic matching, vector styling, and local project storage.',
+      features: ['Coordinate and boundary maps', 'CSV, TSV, XLSX and GeoJSON imports', 'PNG and SVG exports'],
+      architecture: ['Static Vite application', 'Browser-local processing'],
+      demo: './geocanvas/',
+    },
+    {
       title: 'Design of an Efficient Flow Field Pattern for Fuel Cell',
       description: 'Engineering research on flow field plate design for fuel cells, focusing on reactant distribution, water removal and electron collection.',
       category: 'Engineering Research and Design',

@@ -6,7 +6,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "lint": "eslint src",
+    "lint": "eslint src geocanvas",
+    "test:geocanvas": "node --test geocanvas/model.test.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
