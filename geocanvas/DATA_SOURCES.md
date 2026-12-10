@@ -1,14 +1,10 @@
 # Geographic and statistical data sources
 
-## Bundled sample
-
-The coastal rainfall example uses illustrative monthly values and approximate place coordinates. It represents neither measured rainfall nor an official monitoring network. The sample has no boundary polygons.
-
 ## Bundled geographic layers
 
 | Layer | Publisher | Resource update | Boundary reference year | Coverage |
 | --- | --- | --- | --- | --- |
-| India states and union territories | Survey of India via the National Water Data Portal | 1 May 2025 | Unspecified by publisher | 36 source records. Includes Jammu and Kashmir, Ladakh, and island territories. |
+| Karnataka state outline | Survey of India via the National Water Data Portal | 1 May 2025 | Unspecified by publisher | Only source state code 29 is included. |
 | Karnataka district snapshot | Survey of India via the National Water Data Portal | 1 May 2025 | Unspecified by publisher | The 30 records marked with state code 29 in the source archive. The snapshot excludes Vijayanagara. |
 
 Verified on 10 December 2026. Both resource pages mark the files **Other (Open)**. The National Water Data Portal requires accurate reproduction and attribution. The portal's update dates describe publication metadata and do not date the underlying boundaries. [State resource metadata](https://nwdp.nwic.gov.in/dataset/state-boundary/resource/f039e721-132c-4a24-9e5e-07af03064b4d) · [District resource metadata](https://nwdp.nwic.gov.in/dataset/district-boundary/resource/8d9aa2e9-9806-4f26-a4ac-48ba21e9b96d) · [NWDP copyright policy](https://nwdp.nwic.gov.in/footer/copyrightPolicy)
@@ -21,6 +17,14 @@ The GeoJSON derives from the publisher archives. The conversion preserves state 
 | `district_nwic_geojson.zip` | `44c734cc72139f2447dcebfe2791cac862dc5ba265e158912d797cf3410d5c37` |
 
 To reproduce the bundles, run `python geocanvas/prepare-boundaries.py <state-zip>` and `python geocanvas/prepare-boundaries.py <district-zip> --karnataka-districts` from the project root.
+
+## Current districts and redistribution
+
+Downloaded the [K-GIS district archive](https://kgis.ksrsac.in/kgisdocuments/PDF_KML_SHP/District/KML/District_MapToKML.zip) and inspected its nested KMZ. It contains 31 placemarks, including Vijayanagara and Bengaluru South. The [K-GIS downloads page](https://kgis.ksrsac.in/kgis/downloads.aspx) and [data exchange protocol](https://ksrsac.in/web/sites/default/files/projects/2018-02/K-GIS%20Data%20Exchange%20Protocol.pdf#page=22) do not establish redistribution terms for this exact file. The archive is excluded from the bundle. The [district administration](https://bengalurusouth.nic.in/en/about-district/?lang=en) confirms the 23 May 2025 Ramanagara rename. Source names remain intact in the snapshot and the name matcher accepts the current name.
+
+The [2011 Census A-02 Karnataka table](https://www.censusindia.gov.in/nada/index.php/catalog/43362) reports population counts on 2011 district jurisdictions. The [Census website policy](https://censusindia.gov.in/census.website/en/node/286) asks for permission to reproduce its material. This release links to the publisher without bundling the table.
+
+Kannada typography uses the Noto Sans Kannada web subset from Fontsource 5.2.9. The [font license](NOTO-KANNADA-LICENSE.txt) is SIL Open Font License 1.1 and accompanies the embedded font in SVG exports.
 
 ## Other reviewed boundary catalogs
 

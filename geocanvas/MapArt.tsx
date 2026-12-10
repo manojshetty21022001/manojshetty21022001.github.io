@@ -1,5 +1,6 @@
 import { useId } from 'react'
 import { locations, palettes, scale, type Position, type Project } from './model'
+import { kannadaNames } from './karnataka'
 
 function coordinates(geometry: ReturnType<typeof locations>[number]['feature']['geometry']): Position[] {
   if (geometry.type === 'Point') return [geometry.coordinates]
@@ -64,17 +65,23 @@ export function MapArt({
       .join(',')
   const values = items.flatMap(({ value }) => (value === null ? [] : [value]))
   const colors = palettes[project.palette]
+  const categories = project.mode === 'categorical'
+    ? [...new Set(items.flatMap(({ row }) => row === null ? [] : [project.rows[row][project.value]?.trim()]).filter(Boolean))].sort()
+    : []
+  const categoryColors = new Map(categories.map((category, i) => [category, colors[i] ?? `hsl(${Math.round(i * 137.508) % 360} 42% 53%)`]))
+  const labelColumn = project.columns.findIndex(column => column.trim().toLowerCase() === 'label')
   const colorScale = scale(values, project.classification, colors, project.missing)
   const formatter = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 })
   const graticule = Array.from({ length: 7 }, (_, i) => i / 6)
   const labelCells = new Set<string>()
   const labelBoxes: { left: number; right: number; top: number; bottom: number }[] = []
+  const renderedLabels: { key: number; x: number; y: number; name: string }[] = []
   const ticks = [colorScale.min, ...colorScale.breaks, colorScale.max]
   const allEqual = colorScale.min === colorScale.max
   const attribution = project.source
     ? `${project.source.organization} · ${project.source.license}`
     : project.sample
-      ? 'Sample readings and approximate place coordinates'
+      ? 'Illustrative values and approximate place coordinates'
       : 'User-provided coordinates'
   return (
     <svg
@@ -105,7 +112,7 @@ export function MapArt({
         fill="#53675a"
         fontWeight="700"
       >
-        {project.sample ? 'SAMPLE DATA / RAINFALL' : 'GEOCANVAS / MAP'}
+        {project.sample ? 'SAMPLE DATA' : 'GEOCANVAS / KARNATAKA'}
       </text>
       <text
         x={inset}
@@ -151,7 +158,12 @@ export function MapArt({
                         (Math.max(Math.abs(colorScale.min), Math.abs(colorScale.max)) || 1),
                     ),
                   )
-          const textWidth = feature.name.length * 6.4
+          const labelName = project.labelLanguage === 'kn'
+            ? kannadaNames[feature.name] ?? feature.name
+            : project.labelLanguage === 'custom' && row !== null
+              ? project.rows[row][labelColumn]?.trim() || feature.name
+              : feature.name
+          const textWidth = labelName.length * 6.4
           const gap = g.type === 'Point' ? radius + 3 : 3
           const label =
             project.labels && feature.name && !labelCells.has(labelKey)
@@ -175,10 +187,13 @@ export function MapArt({
           if (label) {
             labelCells.add(labelKey)
             labelBoxes.push(label)
+            renderedLabels.push({ key: i, x: label.left, y: y + 4, name: labelName })
           }
           const active = row !== null && row === selected
-          const fill = project.mode === 'boundary' ? '#c1d5c7' : colorScale.color(value)
-          const caption = `${feature.name || feature.id} · ${value === null ? 'No data' : formatter.format(value) + (project.unit ? ' ' + project.unit : '')}`
+          const category = row === null ? '' : project.rows[row][project.value]?.trim()
+          const fill = project.mode === 'boundary' ? '#c1d5c7' : project.mode === 'categorical'
+            ? categoryColors.get(category) ?? project.missing : colorScale.color(value)
+          const caption = `${feature.name || feature.id} · ${project.mode === 'categorical' ? category || 'No data' : value === null ? 'No data' : formatter.format(value) + (project.unit ? ' ' + project.unit : '')}`
           const attr = {
             fill,
             stroke: active ? '#d16a38' : project.border,
@@ -203,23 +218,12 @@ export function MapArt({
                   {...attr}
                 />
               )}
-              {label && (
-                <text
-                  x={label.left}
-                  y={y + 4}
-                  fontSize="11"
-                  fontWeight="600"
-                  fill="#253e33"
-                  paintOrder="stroke"
-                  stroke="#edf2e9"
-                  strokeWidth="3"
-                >
-                  {feature.name}
-                </text>
-              )}
             </g>
           )
         })}
+        <g pointerEvents="none" fontSize="11" fontWeight="600" fill="#253e33" paintOrder="stroke" stroke="#edf2e9" strokeWidth="2.5">
+          {renderedLabels.map(label => <text key={label.key} x={label.x} y={label.y}>{label.name}</text>)}
+        </g>
         {!items.length && (
           <text x={w / 2} y={top + areaH / 2} textAnchor="middle" fontSize="15" fill="#53675a">
             Import coordinates or a boundary layer to begin.
@@ -232,7 +236,17 @@ export function MapArt({
         </text>
         <path d="M0 5 -5 22 0 18 5 22Z" />
       </g>
-      {project.legend && project.mode !== 'boundary' && values.length > 0 && (
+      {project.legend && project.mode === 'categorical' && categories.length > 0 && (
+        <g fontSize="10" fill="#25453e">
+          {categories.slice(0, 8).map((category, index) => {
+            const x = inset + (index % 4) * (areaW / 4)
+            const y = h - bottom + 24 + Math.floor(index / 4) * 17
+            return <g key={category}><rect x={x} y={y - 8} width="9" height="9" fill={categoryColors.get(category)}/><text x={x + 14} y={y}>{category.length > 20 ? category.slice(0, 18) + '…' : category}</text></g>
+          })}
+          {categories.length > 8 && <text x={inset} y={h - bottom + 58}>+{categories.length - 8} more categories</text>}
+        </g>
+      )}
+      {project.legend && project.mode !== 'boundary' && project.mode !== 'categorical' && values.length > 0 && (
         <g transform={`translate(${inset} ${h - bottom + 14})`} fontSize="9" fill="#364e41">
           {project.classification === 'continuous' || allEqual ? (
             <rect

@@ -31,10 +31,11 @@ export type Project = {
   features: Feature[]
   key: number
   value: number
-  mode: 'point' | 'choropleth' | 'boundary'
+  mode: 'point' | 'choropleth' | 'boundary' | 'categorical'
   classification: 'equal' | 'quantile' | 'continuous'
   palette: string
   labels: boolean
+  labelLanguage?: 'en' | 'kn' | 'custom'
   legend: boolean
   border: string
   background: string
@@ -49,7 +50,7 @@ export const palettes: Record<string, string[]> = {
   Fern: ['#d9eda7', '#a7cd80', '#6bad69', '#407f5c', '#184b40'],
   Tide: ['#e2f3f6', '#b2dce6', '#73b4ce', '#3a80a9', '#164467'],
   Ember: ['#fbebc0', '#f4c47b', '#e89752', '#bf603f', '#78382f'],
-  Departure: ['#a94e39', '#efbc96', '#f8f1da', '#91c3bb', '#276d75'],
+  Contrast: ['#a94e39', '#efbc96', '#f8f1da', '#91c3bb', '#276d75'],
 }
 export const sampleRows = [
   ['Karwar', '14.82', '74.13', '258', '228', '191'],
@@ -78,12 +79,12 @@ export function makeProject(sample = true): Project {
   return {
     version: 1,
     id: crypto.randomUUID(),
-    title: sample ? 'Coastal Karnataka rainfall' : 'Untitled map',
-    subtitle: sample ? 'Illustrative station readings · July 2025' : '',
+    title: sample ? 'Karnataka point sample' : 'Untitled map',
+    subtitle: sample ? 'Illustrative point values' : '',
     source: null,
     sample,
     columns: sample
-      ? ['Station', 'Latitude', 'Longitude', 'July', 'August', 'September']
+      ? ['Place', 'Latitude', 'Longitude', 'Value A', 'Value B', 'Value C']
       : ['Region', 'Value'],
     rows: sample ? sampleRows.map((row) => [...row]) : [],
     features: [],
@@ -97,7 +98,7 @@ export function makeProject(sample = true): Project {
     border: '#fcfaf4',
     background: '#fcfaf4',
     missing: '#a7aba5',
-    unit: sample ? 'mm' : '',
+    unit: '',
     width: 1080,
     height: 1080,
     updated: Date.now(),
@@ -114,6 +115,14 @@ const aliases = new Map(
     shimoga: 'shivamogga',
     bijapur: 'vijayapura',
     ಉಡುಪಿ: 'udupi',
+    ಮೈಸೂರು: 'mysuru',
+    ಶಿವಮೊಗ್ಗ: 'shivamogga',
+    ಕುಂದಾಪುರ: 'kundapura',
+    ಬೈಂದೂರು: 'bynduru',
+    ಕರ್ನಾಟಕ: 'karnataka',
+    'ಬೆಂಗಳೂರು ದಕ್ಷಿಣ': 'ramanagara',
+    'bengaluru south': 'ramanagara',
+    ರಾಮನಗರ: 'ramanagara',
   }),
 )
 const alias = (value: string) => aliases.get(normalize(value)) ?? normalize(value)
@@ -371,7 +380,8 @@ export function restore(input: unknown): Project {
           (Array.isArray(f.codes) && f.codes.every((code) => typeof code === 'string'))) &&
         (f.label === undefined || position(f.label)),
     ) ||
-    !['point', 'choropleth', 'boundary'].includes(p.mode) ||
+    !['point', 'choropleth', 'boundary', 'categorical'].includes(p.mode) ||
+    (p.labelLanguage !== undefined && !['en', 'kn', 'custom'].includes(p.labelLanguage)) ||
     !['equal', 'quantile', 'continuous'].includes(p.classification) ||
     !Object.hasOwn(palettes, p.palette) ||
     ![p.border, p.background, p.missing].every(validColor) ||

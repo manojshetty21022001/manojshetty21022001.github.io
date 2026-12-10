@@ -11,7 +11,6 @@ import {
   BookOpen,
   ChevronDown,
   ChevronUp,
-  CloudRain,
   Database,
   Eye,
   FolderOpen,
@@ -49,6 +48,7 @@ import { MapArt } from './MapArt'
 import { projects, save } from './storage'
 import { boundaryCatalog, fetchBoundary, type BoundaryEntry } from './catalog'
 import { parseDelimited } from './table-import'
+import kannadaFontUrl from './noto-kannada.woff2?url'
 
 const sourceLinks = [
   [
@@ -62,12 +62,11 @@ const sourceLinks = [
     'Administrative boundary catalog',
   ],
   ['Census of India', 'https://censusindia.gov.in/', 'Population and demographic tables'],
-  ['India Meteorological Department', 'https://mausam.imd.gov.in/', 'Weather and rainfall publications'],
+  ['Karnataka GIS', 'https://kgis.ksrsac.in/kgis/downloads.aspx', 'Official Karnataka boundary downloads'],
 ]
 const sections: Record<string, string> = {
   home: 'Home',
   studio: 'Map Studio',
-  rainfall: 'Rainfall Studio',
   geography: 'Geographic Library',
   datasets: 'Dataset Explorer',
   templates: 'Template Gallery',
@@ -89,25 +88,22 @@ const panels = [
   ['Analytics', BarChart3],
 ] as const
 const templates = [
-  {
-    name: 'Coastal rainfall',
-    detail: 'Station dots · sample monthly readings',
-    sample: true,
-    palette: 'Fern',
-  },
-  {
-    name: 'Rainfall contrast',
-    detail: 'Station dots · continuous blue scale',
-    sample: true,
-    palette: 'Tide',
-  },
-  {
-    name: 'Boundary atlas',
-    detail: 'Blank layout · bring your own GeoJSON',
-    sample: false,
-    palette: 'Ember',
-  },
+  { name: 'Karnataka outline', category: 'State', detail: 'State boundary · 1 region', layer: 0, thumb: new URL('./state-preview.svg', import.meta.url).href },
+  { name: 'District atlas', category: 'Historical Geography', detail: 'Undated snapshot · 30 districts', layer: 1, thumb: new URL('./district-preview.svg', import.meta.url).href },
+  { name: 'Udupi district', category: 'Districts', detail: 'District outline from the undated snapshot', layer: 1, region: '549', thumb: new URL('./udupi-preview.svg', import.meta.url).href },
+  { name: 'Custom geography', category: 'Custom Geography', detail: 'Import your own Karnataka GeoJSON', layer: null },
 ]
+const categories = ['State', 'Districts', 'Taluks', 'Hoblis', 'Villages', 'Elections', 'Historical Geography', 'Custom Geography']
+async function boundaryProject(entry: BoundaryEntry, region?: string): Promise<Project> {
+  const features = (await fetchBoundary(entry)).filter(feature => !region || feature.id === region)
+  const title = region ? features[0]?.name ?? entry.name : entry.name
+  return {
+    ...makeProject(false), title, features, source: entry.source, mode: 'choropleth',
+    subtitle: region ? 'District outline · undated Survey of India snapshot' : entry.count === 30 ? 'Undated Survey of India geometry · excludes Vijayanagara' : 'Survey of India state boundary · reference year unspecified',
+    columns: ['Region', 'Value', 'Label'], rows: features.map(feature => [feature.name, '', '']),
+    missing: '#bad0c5', background: '#faf6ed', border: '#faf6ed',
+  }
+}
 const hash = () => location.hash.replace(/^#\/?/, '') || 'studio'
 const nav = (page: string) => {
   location.hash = '/' + page
@@ -181,7 +177,7 @@ function Dialog({ title, close, children }: { title: string; close: () => void; 
 
 function App() {
   const [page, setPage] = useState(hash)
-  const [project, setProject] = useState(() => makeProject())
+  const [project, setProject] = useState(() => makeProject(false))
   const [past, setPast] = useState<Project[]>([]),
     [future, setFuture] = useState<Project[]>([])
   const [ready, setReady] = useState(false),
@@ -215,8 +211,9 @@ function App() {
   const [geoQuery, setGeoQuery] = useState('')
   const [layerLoading, setLayerLoading] = useState(false)
   const [layerError, setLayerError] = useState('')
-  const [exampleMonth, setExampleMonth] = useState(3)
-  const example = useMemo(() => makeProject(), [])
+  const [category, setCategory] = useState('All')
+  const [districts, setDistricts] = useState<Feature[]>([])
+  const [districtId, setDistrictId] = useState('549')
   const [source, setSource] = useState<Source>({
     organization: '',
     url: '',
@@ -250,7 +247,7 @@ function App() {
         ),
     [project.rows, query],
   )
-  const studio = page === 'studio' || page === 'rainfall'
+  const studio = page === 'studio'
   const close = () => {
     importToken.current++
     tableImport.current?.abort()
@@ -280,15 +277,24 @@ function App() {
     return () => removeEventListener('hashchange', sync)
   }, [])
   useEffect(() => {
+    if (page !== 'templates') return
+    let active = true
+    fetchBoundary(boundaryCatalog[1]).then(items => { if (active) setDistricts(items) }).catch(() => {
+      if (active) setLayerError('Could not load the district index.')
+    })
+    return () => { active = false }
+  }, [page])
+  useEffect(() => {
     document.title = `${sections[page] ?? 'Page unavailable'} · GeoCanvas Studio`
   }, [page])
   useEffect(() => {
     let active = true
     projects()
-      .then((list) => {
+      .then(async (list) => {
+        const initial = list[0] ? restore(list[0]) : await boundaryProject(boundaryCatalog[1])
         if (!active) return
         setSaved(list)
-        if (list[0]) setProject(restore(list[0]))
+        setProject(initial)
         setStatus(list.length ? 'Recovered local project' : 'Changes are saved on this device')
       })
       .catch(() => {
@@ -496,6 +502,22 @@ function App() {
         region.setAttribute('stroke', project.border)
         region.setAttribute('stroke-width', '1')
       }
+      if (/[\u0C80-\u0CFF]/u.test(artifact.textContent ?? '')) {
+        const response = await fetch(kannadaFontUrl)
+        if (!response.ok) throw new Error('Could not load the Kannada font for export.')
+        const font = await response.blob()
+        const embedded = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader()
+          reader.onload = () => resolve(String(reader.result))
+          reader.onerror = () => reject(reader.error)
+          reader.readAsDataURL(font)
+        })
+        const style = document.createElementNS('http://www.w3.org/2000/svg', 'style')
+        style.textContent = `@font-face{font-family:'Noto Sans Kannada';src:url('${embedded}') format('woff2');font-weight:100 900;unicode-range:U+0C80-0CFF,U+200C-200D}`
+        const metadata = document.createElementNS('http://www.w3.org/2000/svg', 'metadata')
+        metadata.textContent = (await import('./NOTO-KANNADA-LICENSE.txt?raw')).default
+        artifact.prepend(metadata, style)
+      }
       const xml = new XMLSerializer().serializeToString(artifact)
       const blob = new Blob([xml], { type: 'image/svg+xml;charset=utf-8' })
       if (kind === 'svg') return download(name + '.svg', blob)
@@ -528,38 +550,23 @@ function App() {
       ),
     })
   }
-  function applyTemplate(index: number) {
-    const template = templates[index]
-    const next = makeProject(template.sample)
-    openProject({
-      ...next,
-      palette: template.palette,
-      mode: template.sample ? 'point' : 'boundary',
-      classification: index === 1 ? 'continuous' : 'equal',
-    })
-  }
-  async function loadBoundary(entry: BoundaryEntry) {
+  async function loadBoundary(entry: BoundaryEntry, region?: string) {
     setLayerLoading(true)
     setLayerError('')
-    setStatus('Loading geographic layer…')
     try {
-      const features = await fetchBoundary(entry)
-      const base = studio && !project.sample ? project : makeProject(false)
-      const rows = base.rows.length ? base.rows : features.map((feature) => [feature.id, ''])
-      openProject({
-        ...base,
-        title: entry.name,
-        subtitle: 'Administrative boundaries · browser-scale geometry',
-        source: entry.source,
-        mode: 'choropleth',
-        features,
-        rows,
-      })
+      openProject(await boundaryProject(entry, region))
       setStatus('Geographic layer loaded')
     } catch (exception) {
       setLayerError(exception instanceof Error ? exception.message : 'Could not load geography.')
     } finally {
       setLayerLoading(false)
+    }
+  }
+  function applyTemplate(item: typeof templates[number]) {
+    if (item.layer !== null) void loadBoundary(boundaryCatalog[item.layer], item.region)
+    else {
+      nav('studio')
+      show('import')
     }
   }
   const projectList = (
@@ -577,19 +584,22 @@ function App() {
       )}
     </div>
   )
+  const visibleTemplates = templates.filter(item => category === 'All' || category === item.category)
   const templateList = (
-    <div className="resource-list">
-      {templates.map((item, i) => (
-        <button key={item.name} onClick={() => applyTemplate(i)}>
-          <Grid2X2 size={18} />
-          <span>
-            {item.name}
-            <small>{item.detail}</small>
-          </span>
-          <ArrowRight size={16} />
-        </button>
-      ))}
-    </div>
+    <>
+      {['home', 'templates'].includes(page) && <div className="template-filters" aria-label="Template categories">
+        {['All', ...categories].map(name => <button key={name} aria-pressed={category === name} onClick={() => setCategory(name)}>{name}</button>)}
+      </div>}
+      <div className="template-grid">
+        {visibleTemplates.map(item => <button className="template-card" key={item.name} onClick={() => applyTemplate(item)} disabled={layerLoading}>
+          <div className="template-preview">{item.thumb ? <img src={item.thumb} alt="" loading="lazy"/> : <Layers3 size={38}/>}</div>
+          <div className="template-copy"><small>{item.category}</small><strong>{item.name}</strong><span>{item.detail}</span></div>
+          <ArrowRight size={17} />
+        </button>)}
+      </div>
+      {!visibleTemplates.length && <p>No verified boundary template is available for this category.</p>}
+      {layerError && <p role="alert">{layerError}</p>}
+    </>
   )
   const links = (
     <div className="resource-list">
@@ -691,7 +701,7 @@ function App() {
               </span>
               <div>
                 <strong>{project.title}</strong>
-                <small>{page === 'rainfall' ? 'Rainfall studio' : 'Map workspace'}</small>
+                <small>{'Karnataka map workspace'}</small>
               </div>
             </div>
             <div className="tools">
@@ -758,7 +768,7 @@ function App() {
                     </div>
                     {tab === 'Geography' && (
                       <>
-                        <p>Set the geographic layer for this map.</p>
+                        <p>Choose a Karnataka boundary or import your own geography.</p>
                         <div className="layer-card">
                           <span className="layer-icon">
                             <MapIcon size={19} />
@@ -781,8 +791,8 @@ function App() {
                         <button className="outline wide" onClick={() => show('import')}>
                           <Upload size={15} /> Import geography
                         </button>
-                        <a className="text-link" href="#/boundaries">
-                          Browse boundary sources <ArrowRight size={13} />
+                        <a className="text-link" href="#/templates">
+                          Browse Karnataka templates <ArrowRight size={13} />
                         </a>
                         {project.sample && (
                           <div className="callout">
@@ -797,7 +807,7 @@ function App() {
                         <p>Active geometry</p>
                         <div className="layer-card">
                           <Layers3 size={18} />
-                          {project.mode === 'point' ? 'Station points' : 'Boundary polygons'}
+                          {project.mode === 'point' ? 'Coordinate points' : 'Boundary polygons'}
                         </div>
                         <button className="outline wide" onClick={() => show('import')}>
                           Replace layer
@@ -844,9 +854,6 @@ function App() {
                     )}
                     {tab === 'Datasets' && (
                       <>
-                        <button className="outline wide" onClick={() => applyTemplate(0)}>
-                          <CloudRain size={16} /> Sample rainfall
-                        </button>
                         <a className="text-link" href="#/datasets">
                           Explore data sources <ArrowRight size={13} />
                         </a>
@@ -912,6 +919,14 @@ function App() {
                     {project.width} × {project.height}
                   </span>
                 </div>
+                {!preview && (
+                  <label className="canvas-column">
+                    <span>Map column</span>
+                    <select aria-label="Canvas data column" value={project.value} onChange={e => update({ value: Number(e.target.value) })}>
+                      {project.columns.map((column, i) => <option value={i} key={i}>{column}</option>)}
+                    </select>
+                  </label>
+                )}
                 <div className="zoom">
                   <button aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(0.5, z - 0.15))}>
                     <Minus size={15} />
@@ -924,32 +939,6 @@ function App() {
                   </button>
                 </div>
               </div>
-              {page === 'rainfall' && (
-                <div className="rainfall-bar">
-                  <CloudRain size={18} />
-                  <Field label="Observation column">
-                    <select
-                      value={project.value}
-                      onChange={(e) =>
-                        update({
-                          value: Number(e.target.value),
-                          ...(project.sample
-                            ? {
-                                subtitle: `Illustrative station readings · ${project.columns[Number(e.target.value)]} 2025`,
-                              }
-                            : {}),
-                        })
-                      }
-                    >
-                      {project.columns.map((col, i) => (
-                        <option key={i} value={i}>
-                          {col}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                </div>
-              )}
               <div className="canvas-stage">
                 <div
                   className="art"
@@ -962,7 +951,14 @@ function App() {
                     project={project}
                     data={data}
                     selected={selected}
-                    onSelect={setSelected}
+                    onSelect={(row) => {
+                      setSelected(row)
+                      if (!preview) {
+                        setTable(true)
+                        setQuery('')
+                        setSheetPage(Math.floor(row / 40))
+                      }
+                    }}
                     zoom={zoom}
                   />
                 </div>
@@ -1131,6 +1127,7 @@ function App() {
                         >
                           Choropleth
                         </option>
+                        <option value="categorical" disabled={!project.features.some(f => f.geometry.type !== 'Point')}>Categorical</option>
                         <option
                           value="boundary"
                           disabled={!project.features.some((f) => f.geometry.type !== 'Point')}
@@ -1228,14 +1225,17 @@ function App() {
                         }}
                       />
                     </Field>
-                    <label className="check">
-                      <input
-                        type="checkbox"
-                        checked={project.labels}
-                        onChange={(e) => update({ labels: e.target.checked })}
-                      />{' '}
-                      Show place names
-                    </label>
+                    <Field label="Map labels">
+                      <select value={project.labels ? project.labelLanguage ?? 'en' : 'off'} onChange={e => {
+                        const language = e.target.value as 'en' | 'kn' | 'custom' | 'off'
+                        update(language === 'off' ? { labels: false } : { labels: true, labelLanguage: language })
+                      }}>
+                        <option value="en">English</option>
+                        <option value="kn">Kannada (where verified)</option>
+                        <option value="custom">Custom (from Label column)</option>
+                        <option value="off">No labels</option>
+                      </select>
+                    </Field>
                   </>
                 )}
                 {inspector === 'Layout' && (
@@ -1278,9 +1278,6 @@ function App() {
               {matches.size} matched · {project.rows.length - matches.size} unmatched
             </span>
             {!right && !preview && <button onClick={() => setRight(true)}>Show inspector</button>}
-            <a href="#/rainfall">
-              <CloudRain size={13} /> Rainfall studio
-            </a>
           </footer>
         </>
       ) : (
@@ -1288,7 +1285,7 @@ function App() {
           <a className="text-link" href="#/studio">
             <ArrowLeft size={16} /> Back to Studio
           </a>
-          <h1>{page === 'home' ? 'Make data visible.' : (sections[page] ?? 'Page unavailable')}</h1>
+          <h1>{page === 'home' ? 'Map Karnataka.' : (sections[page] ?? 'Page unavailable')}</h1>
           {page === 'home' && (
             <>
               <p className="lead">
@@ -1297,53 +1294,23 @@ function App() {
               <button className="primary outline" onClick={() => openProject(makeProject(false))}>
                 <Plus size={16} /> Create map
               </button>
-              <a className="outline" href="#/rainfall">
-                <CloudRain size={16} /> Rainfall studio
-              </a>
-              <h2>Explore the rainfall sample</h2>
-              <div className="home-example">
-                <div>
-                  <Field label="Observation month">
-                    <select
-                      value={exampleMonth}
-                      onChange={(e) => setExampleMonth(Number(e.target.value))}
-                    >
-                      {example.columns.slice(3).map((name, index) => (
-                        <option key={name} value={index + 3}>
-                          {name}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                  <button
-                    className="outline"
-                    onClick={() => {
-                      const sample = makeProject()
-                      openProject({
-                        ...sample,
-                        value: exampleMonth,
-                        subtitle: `Illustrative station readings · ${sample.columns[exampleMonth]} 2025`,
-                      })
-                    }}
-                  >
-                    Edit this map <ArrowRight size={15} />
-                  </button>
-                </div>
-                <div className="art">
-                  <MapArt
-                    project={{
-                      ...example,
-                      value: exampleMonth,
-                      subtitle: `Illustrative station readings · ${example.columns[exampleMonth]} 2025`,
-                    }}
-                    data={locations({ ...example, value: exampleMonth })}
-                  />
-                </div>
-              </div>
+              <h2>Karnataka templates</h2>
+              {templateList}
             </>
           )}
           {page === 'projects' && projectList}
-          {page === 'templates' && templateList}
+          {page === 'templates' && <>
+            <p className="lead">Start with a Karnataka boundary and open it with an editable table.</p>
+            {templateList}
+            {!!districts.length && <div className="district-picker">
+              <Field label="Karnataka › District (undated snapshot)">
+                <select value={districtId} onChange={e => setDistrictId(e.target.value)}>
+                  {districts.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+                </select>
+              </Field>
+              <button className="outline" disabled={layerLoading} onClick={() => void loadBoundary(boundaryCatalog[1], districtId)}>Open district</button>
+            </div>}
+          </>}
           {['geography', 'boundaries'].includes(page) && (
             <>
               <p className="lead">
@@ -1366,8 +1333,7 @@ function App() {
           {page === 'datasets' && (
             <>
               <p className="lead">
-                Open the editable rainfall sample or consult data publishers before importing your own
-                statistics.
+                Explore Karnataka data publishers or import your own numeric and categorical data.
               </p>
               {templateList}
               {links}
@@ -1376,7 +1342,7 @@ function App() {
           {page === 'sources' && (
             <>
               <p>
-                Bundled rainfall readings and approximate place locations are sample inputs. Imported
+                Bundled point values and approximate place locations are sample inputs. Imported
                 geography retains the source fields entered during import.
               </p>
               {links}
@@ -1432,7 +1398,7 @@ function App() {
           {page === 'about' && (
             <p className="lead">
               GeoCanvas Studio is a geographic data editor built for local work, with a focus on regional
-              data and rainfall visualization.
+              data and thematic mapping.
             </p>
           )}
           {page === 'changelog' && (
@@ -1518,7 +1484,7 @@ function App() {
                       maxLength={2_000_000}
                       value={text}
                       onChange={(e) => setText(e.target.value)}
-                      placeholder={'Station,Latitude,Longitude,Rainfall\nUdupi,13.34,74.74,120'}
+                      placeholder={'Place,Latitude,Longitude,Value\nUdupi,13.34,74.74,120'}
                     />
                   </Field>
                   <button

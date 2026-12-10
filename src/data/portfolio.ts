@@ -117,7 +117,7 @@ export const portfolio = {
   projects: [
     {
       title: 'GeoCanvas Studio',
-      description: 'A browser-local workspace for geographic data, rainfall visualization, and publication-ready maps.',
+      description: 'A browser-local workspace for Karnataka geographic data and publication-ready maps.',
       category: 'Data Analytics',
       status: 'Development preview',
       technologies: ['React', 'TypeScript', 'SVG', 'GeoJSON', 'IndexedDB'],

@@ -90,11 +90,9 @@ test('Bundled Survey of India geometry retains official source codes and expecte
     parseGeoJSON(
       JSON.parse(await readFile(new URL(`boundaries/${file}.geojson`, import.meta.url), 'utf8')),
     )
-  const states = await load('india-states')
-  assert.equal(new Set(states.map((feature) => feature.id)).size, 36)
+  const states = await load('karnataka-state')
+  assert.equal(new Set(states.map((feature) => feature.id)).size, 1)
   assert.equal(states.find((feature) => feature.id === '29').name, 'Karnataka')
-  assert.equal(states.find((feature) => feature.id === '01').name, 'Jammu & Kashmir')
-  assert.equal(states.find((feature) => feature.id === '37').name, 'Ladakh')
   assert.equal(
     locations({
       ...makeProject(false),

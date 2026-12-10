@@ -108,7 +108,7 @@ def inside_label(polygon):
     return best[1]
 
 
-def read_records(path, karnataka_only):
+def read_records(path, district):
     with path.open('rb') as source:
         print(f'{path.name} SHA-256: {file_digest(source, "sha256").hexdigest()}')
     with ZipFile(path) as archive:
@@ -122,7 +122,7 @@ def read_records(path, karnataka_only):
             for line in stream:
                 if line.startswith(b'{ "type": "Feature",'):
                     head = line.split(b', "geometry":', 1)[0]
-                    if not karnataka_only or b'"stcode": "29"' in head:
+                    if not district or b'"stcode": "29"' in head:
                         yield json.loads(line.rstrip().rstrip(b','))
 
 
@@ -178,6 +178,8 @@ def main():
     features = []
     before, after = 0, 0
     for props, polygons in records:
+        if props['stcode'] != '29':
+            continue
         converted = []
         for polygon in polygons:
             rings = []
@@ -206,7 +208,7 @@ def main():
             'properties': {'name': props[name_key], 'codes': [] if district else [props['state']], 'label': inside_label(largest)},
             'geometry': {'type': 'MultiPolygon', 'coordinates': converted},
         })
-    output = Path(__file__).with_name('boundaries') / ('karnataka-districts.geojson' if district else 'india-states.geojson')
+    output = Path(__file__).with_name('boundaries') / ('karnataka-districts.geojson' if district else 'karnataka-state.geojson')
     output.parent.mkdir(exist_ok=True)
     output.write_text(json.dumps({'type': 'FeatureCollection', 'features': features}, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     print(f'{len(features)} features, {before:,} source vertices, {after:,} output vertices, {output.stat().st_size:,} bytes.')

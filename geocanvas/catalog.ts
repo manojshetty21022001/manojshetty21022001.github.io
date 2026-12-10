@@ -8,16 +8,16 @@ const assets = import.meta.glob<string>('./boundaries/*.geojson', {
 const license = 'NWDP Other (Open), attribution required'
 const sources = [
   {
-    name: 'India · states and union territories',
-    file: 'india-states',
-    count: 36,
+    name: 'Karnataka state outline',
+    file: 'karnataka-state',
+    count: 1,
     source: {
       organization: 'Survey of India via National Water Data Portal',
       url: 'https://nwdp.nwic.gov.in/dataset/state-boundary/resource/f039e721-132c-4a24-9e5e-07af03064b4d',
       license,
       year: 'Unspecified by publisher',
       published: 'Resource updated 2025-05-01',
-      level: 'States and union territories',
+      level: 'State boundary',
       checked: '2026-12-10',
     },
   },
@@ -31,7 +31,7 @@ const sources = [
       license,
       year: 'Unspecified by publisher',
       published: 'Resource updated 2025-05-01',
-      level: 'Districts · source snapshot',
+      level: 'Districts · undated snapshot',
       checked: '2026-12-10',
     },
   },

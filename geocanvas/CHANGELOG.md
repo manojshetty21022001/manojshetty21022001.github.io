@@ -1,5 +1,11 @@
 # Changelog
 
+## V2 Karnataka redesign
+
+- Replaced the first-run experience with a Karnataka district canvas and visual template gallery.
+- Added categorical rendering and label modes.
+- Scoped bundled geography and source research to Karnataka.
+
 ## 0.1.0 · Foundation in development · 10 December 2026
 
 - Added the browser-local editor and sample rainfall workspace.

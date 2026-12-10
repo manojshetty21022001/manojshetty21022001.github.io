@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { Buffer } from 'node:buffer'
 import { log } from 'node:console'
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import process from 'node:process'
 import { URL } from 'node:url'
 import { deflateRawSync } from 'node:zlib'
@@ -99,17 +99,20 @@ try {
   )
   await page.goto(new URL('geocanvas/', origin).href)
   await status.getByText('Changes are saved on this device', { exact: false }).waitFor()
-  assert.equal(await art.locator('circle').count(), 20)
+  assert.equal(await art.locator('g[clip-path] title').count(), 30)
   assert.equal(await page.locator('link[rel=canonical]').count(), 1)
   assert.equal((await page.request.get(new URL('geocanvas/social.png', origin).href)).ok(), true)
   if (process.env.GEOCANVAS_SCREENSHOT) await page.screenshot({ path: process.env.GEOCANVAS_SCREENSHOT })
+  await button('New').click()
+  await button('Open sample').click()
+  assert.equal(await art.locator('circle').count(), 20)
   const sampleFill = await art.locator('circle').first().getAttribute('fill')
   await button('Tide palette').click()
   assert.notEqual(await art.locator('circle').first().getAttribute('fill'), sampleFill)
   await page.getByLabel('Classification').selectOption('continuous')
   await page.getByLabel('Show legend').uncheck()
   await button('Labels').click()
-  await page.getByLabel('Show place names').uncheck()
+  await page.getByLabel('Map labels').selectOption('off')
   assert.equal(await art.getByText('Karwar', { exact: true }).count(), 0)
   await button('Import').click()
   await attach('rainfall.xlsx', workbookFixture())
@@ -192,9 +195,12 @@ try {
   await art.getByText('ಉಡುಪಿ ಮಳೆ ಮತ್ತು ಕೃಷಿ').waitFor()
   await button('Export').click()
   const svg = await exported('SVG vector')
+  assert.match(svg.contents.toString(), /@font-face/)
+  assert.match(svg.contents.toString(), /SIL OPEN FONT LICENSE/i)
   assert.match(svg.contents.toString(), /ಉಡುಪಿ ಮಳೆ ಮತ್ತು ಕೃಷಿ/)
   assert.match(svg.contents.toString(), /Test fixture/)
   const png = await exported('PNG image')
+  if (process.env.GEOCANVAS_EXPORT_SCREENSHOT) await writeFile(process.env.GEOCANVAS_EXPORT_SCREENSHOT, png.contents)
   assert.deepEqual([...png.contents.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10])
   const data = await exported('Data CSV')
   assert.match(data.contents.toString(), /"7","13.34","74.74","0"/)
@@ -217,9 +223,9 @@ try {
   }
   await page.setViewportSize({ width: 1366, height: 900 })
   await page.getByRole('link', { name: 'Library', exact: true }).click()
-  await page.getByRole('button', { name: /India · states and union territories/ }).click()
-  await art.getByText('India · states and union territories', { exact: true }).waitFor()
-  assert.equal(await art.locator('g[clip-path] title').count(), 36)
+  await page.getByRole('button', { name: /Karnataka state outline/ }).click()
+  await art.getByText('Karnataka state outline', { exact: true }).waitFor()
+  assert.equal(await art.locator('g[clip-path] title').count(), 1)
   await page.getByRole('link', { name: 'Library', exact: true }).click()
   await page.getByLabel('Find a boundary layer').fill('Karnataka')
   await page.getByRole('button', { name: /Karnataka · 30-district snapshot/ }).click()
@@ -227,8 +233,21 @@ try {
   assert.equal(await art.locator('g[clip-path] title').count(), 30)
   await art.getByText(/Udupi · No data/).waitFor({ state: 'attached' })
   await page.getByRole('link', { name: 'GeoCanvas Studio', exact: true }).click()
-  await page.getByLabel('Observation month').selectOption('5')
-  await art.getByText('Illustrative station readings · September 2025').waitFor()
+  await page.locator('.template-preview img').evaluateAll(images => Promise.all(images.map(image => image.decode())))
+  if (process.env.GEOCANVAS_GALLERY_SCREENSHOT) await page.screenshot({ path: process.env.GEOCANVAS_GALLERY_SCREENSHOT })
+  await page.getByRole('button', { name: /Udupi district/ }).click()
+  await art.getByText('Udupi', { exact: true }).first().waitFor()
+  assert.equal(await art.locator('g[clip-path] title').count(), 1)
+  await page.getByLabel('Row 1, Value').fill('Priority A')
+  await page.getByLabel('Row 1, Value').press('Enter')
+  await page.getByLabel('Map type').selectOption('categorical')
+  await art.getByText('Udupi · Priority A').waitFor({state: 'attached'})
+  await button('Labels').click()
+  await page.getByLabel('Map labels').selectOption('kn')
+  await art.getByText('ಉಡುಪಿ', { exact: true }).waitFor()
+  await button('Export').click()
+  const districtArt = await exported('PNG image')
+  if (process.env.GEOCANVAS_EXPORT_SCREENSHOT) await writeFile(process.env.GEOCANVAS_EXPORT_SCREENSHOT, districtArt.contents)
   assert.deepEqual(errors, [])
   log(
     'Browser checks passed for portfolio, import, matching, editing, styles, persistence, exports, themes, responsive layout, and boundary catalogs.',
